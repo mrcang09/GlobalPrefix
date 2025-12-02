@@ -2,15 +2,23 @@ package me.zhanshi123.globalprefix;
 
 import com.google.gson.Gson;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Method;
+import java.util.function.Consumer;
 
 public class UpdateCheckTask implements Runnable {
     public static void schedule() {
-        Bukkit.getAsyncScheduler().runNow(GlobalPrefix.getInstance(), task -> new UpdateCheckTask().run());
+        UpdateCheckTask task = new UpdateCheckTask();
+        if (hasFoliaAsyncScheduler()) {
+            runWithFoliaAsync(task);
+        } else {
+            Bukkit.getScheduler().runTaskAsynchronously(GlobalPrefix.getInstance(), task);
+        }
     }
 
     @Override
@@ -32,6 +40,49 @@ public class UpdateCheckTask implements Runnable {
     }
 
     private void sendMessage(String message) {
-        Bukkit.getGlobalRegionScheduler().run(GlobalPrefix.getInstance(), scheduledTask -> Bukkit.getConsoleSender().sendMessage(message));
+        if (hasFoliaGlobalScheduler()) {
+            runWithFoliaGlobalScheduler(() -> Bukkit.getConsoleSender().sendMessage(message));
+        } else {
+            Bukkit.getScheduler().runTask(GlobalPrefix.getInstance(), () -> Bukkit.getConsoleSender().sendMessage(message));
+        }
+    }
+
+    private static boolean hasFoliaAsyncScheduler() {
+        return hasMethod(Bukkit.class, "getAsyncScheduler");
+    }
+
+    private static boolean hasFoliaGlobalScheduler() {
+        return hasMethod(Bukkit.class, "getGlobalRegionScheduler");
+    }
+
+    private static boolean hasMethod(Class<?> type, String name) {
+        try {
+            type.getMethod(name);
+            return true;
+        } catch (NoSuchMethodException ignored) {
+            return false;
+        }
+    }
+
+    private static void runWithFoliaAsync(UpdateCheckTask task) {
+        try {
+            Method getAsyncScheduler = Bukkit.class.getMethod("getAsyncScheduler");
+            Object asyncScheduler = getAsyncScheduler.invoke(null);
+            Method runNow = asyncScheduler.getClass().getMethod("runNow", Plugin.class, Consumer.class);
+            runNow.invoke(asyncScheduler, GlobalPrefix.getInstance(), (Consumer<Object>) scheduledTask -> task.run());
+        } catch (ReflectiveOperationException e) {
+            Bukkit.getScheduler().runTaskAsynchronously(GlobalPrefix.getInstance(), task);
+        }
+    }
+
+    private static void runWithFoliaGlobalScheduler(Runnable runnable) {
+        try {
+            Method getGlobalScheduler = Bukkit.class.getMethod("getGlobalRegionScheduler");
+            Object globalScheduler = getGlobalScheduler.invoke(null);
+            Method run = globalScheduler.getClass().getMethod("run", Plugin.class, Consumer.class);
+            run.invoke(globalScheduler, GlobalPrefix.getInstance(), (Consumer<Object>) scheduledTask -> runnable.run());
+        } catch (ReflectiveOperationException e) {
+            Bukkit.getScheduler().runTask(GlobalPrefix.getInstance(), runnable);
+        }
     }
 }
