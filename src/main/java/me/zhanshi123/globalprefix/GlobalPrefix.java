@@ -36,7 +36,7 @@ public class GlobalPrefix extends JavaPlugin {
         }
         new Metrics(instance);
         Bukkit.getConsoleSender().sendMessage("§6§lGlobalPrefix §7>>> §a即将开始检查版本");
-        new UpdateCheckTask().runTaskAsynchronously(instance);
+        UpdateCheckTask.schedule();
         Bukkit.getConsoleSender().sendMessage("§6§lGlobalPrefix §7>>> §a插件加载完成!");
     }
 

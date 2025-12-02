@@ -3,5 +3,7 @@ version: ${project.version}
 main: me.zhanshi123.globalprefix.GlobalPrefix
 softdepend: [PlaceholderAPI,JdbcConnectionBridge]
 authors: [Soldier]
+api-version: '1.21'
+folia-supported: true
 commands:
   gp:
